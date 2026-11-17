@@ -183,3 +183,12 @@ Speciální „poděkování“ patří **Matymu**.
 Děkuji mu za jeho neutuchající proud „geniálních nápadů“ a vět začínajících slovy *„Hele a nešlo by tam ještě...“*. Díky jeho kreativitě se projekt, který mohl být hotový za pár desítek minut, protáhl na několik hodin ladění detailů, překopávání map a řešení pixelů.
 
 Maty, bez tebe by to bylo hotové dřív a já bych se vyspal. Ale aspoň to teď vypadá k světu. Díky (asi).
+
+---
+
+## 👨‍💻 Autor
+
+**Maxim Matouš**
+* Web: [maxim-matous.cz](https://maxim-matous.cz/)
+* GitHub: [@maximmat](https://github.com/maximmat)
+
