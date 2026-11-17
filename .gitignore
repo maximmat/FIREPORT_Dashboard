@@ -1,0 +1,18 @@
+# Citlivé soubory a konfigurace
+.env
+*.bak
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+
+# Systémové a IDE soubory
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

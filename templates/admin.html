@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <title>FIREPORT Administrace</title>
+    <style>
+        /* ZÁKLADNÍ NASTAVENÍ */
+        body { 
+            margin: 0; 
+            padding: 0; 
+            background-color: #000; 
+            color: white; 
+            font-family: 'Segoe UI', sans-serif; 
+            overflow-x: hidden; 
+        }
+        
+        .container { 
+            display: flex; 
+            flex-direction: column;
+            align-items: center;
+            padding: 40px; 
+            min-height: 100vh;
+            box-sizing: border-box;
+        }
+
+        .admin-panel {
+            width: 100%;
+            max-width: 1100px;
+            padding: 40px; 
+            border-top: 6px solid #b71c1c; 
+            background: linear-gradient(180deg, #111 0%, #0a0a0a 100%); 
+            border-radius: 0 0 15px 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+        }
+
+        .header { 
+            font-size: 3.5rem; 
+            font-weight: 900; 
+            color: #ff4444; 
+            line-height: 1.1; 
+            margin-bottom: 30px; 
+            text-shadow: 0 0 20px rgba(255, 0, 0, 0.3); 
+            text-align: center;
+            text-transform: uppercase;
+        }
+        
+        .label { 
+            font-size: 1.1rem; 
+            color: #888; 
+            text-transform: uppercase; 
+            margin-bottom: 5px; 
+            display: block;
+        }
+
+        .admin-section {
+            background-color: #1a1a1a;
+            padding: 25px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            border-left: 4px solid #333;
+            transition: border-color 0.3s ease;
+        }
+
+        .admin-section:hover { border-left-color: #b71c1c; }
+
+        .section-title {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: #ffffff;
+            border-bottom: 1px solid #333;
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        /* Grid pro dvou-sloupcový layout uvnitř sekcí */
+        .two-col-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        @media (max-width: 768px) {
+            .two-col-grid { grid-template-columns: 1fr; }
+        }
+
+        /* Stavové dlaždice RPI */
+        .status-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+        }
+
+        .status-item {
+            background: #111;
+            padding: 15px;
+            border: 1px solid #333;
+            border-radius: 5px;
+        }
+
+        .status-label { color: #888; font-size: 0.9rem; text-transform: uppercase; }
+        .status-value { font-size: 1.5rem; font-weight: bold; color: #fff; margin-top: 5px; font-family: monospace; }
+        
+        .status-ok { color: #00e676; }
+        .status-error { color: #ff4444; }
+
+        /* Formulářové prvky */
+        .form-group {
+            margin-bottom: 20px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        input[type="number"], input[type="text"], input[type="password"], textarea {
+            background-color: #000;
+            color: #fff;
+            border: 1px solid #333;
+            padding: 12px 15px;
+            font-size: 1.2rem;
+            border-radius: 5px;
+            font-family: monospace;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        input:focus, textarea:focus {
+            outline: none;
+            border-color: #ff4444;
+            box-shadow: 0 0 10px rgba(255, 68, 68, 0.2);
+        }
+
+        /* Zobrazení logů */
+        .log-console {
+            background-color: #050505;
+            color: #ccc;
+            font-family: monospace;
+            font-size: 0.95rem;
+            padding: 15px;
+            border: 1px solid #333;
+            border-radius: 5px;
+            height: 300px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+
+        /* Tlačítka */
+        .btn {
+            background-color: #222;
+            color: white;
+            border: 2px solid #333;
+            padding: 15px 20px;
+            font-size: 1.2rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-align: center;
+        }
+        .btn:hover { background-color: #333; border-color: #888; }
+        .btn-danger { color: #ff4444; border-color: #b71c1c; }
+        .btn-danger:hover { background-color: #b71c1c; color: white; box-shadow: 0 0 15px rgba(183, 28, 28, 0.5); }
+        .btn-success { color: #00e676; border-color: #00e676; }
+        .btn-success:hover { background-color: #00e676; color: #000; box-shadow: 0 0 15px rgba(0, 230, 118, 0.3); }
+        .btn-outline { background-color: transparent; border-color: #555; color: #ccc; }
+        .btn-outline:hover { background-color: #222; border-color: #888; color: white; }
+
+        .developer-credit {
+            position: fixed;
+            bottom: 10px;
+            right: 15px;
+            font-size: 1rem;
+            color: rgba(255, 255, 255, 0.3);
+            z-index: 9999;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="admin-panel">
+            <div class="header">Administrace Dashboardu</div>
+            <a href="/logout" style="color: #ff4444; text-decoration: none; font-size: 1rem; border: 1px solid #ff4444; padding: 5px 10px; border-radius: 4px; position: absolute; top: 20px; right: 20px;">Odhlásit se</a>
+
+            <!-- 1. Stav systému RPI & Konektivita -->
+            <div class="admin-section">
+                <div class="section-title">
+                    Diagnostika systému
+                    <div style="display: flex; gap: 10px;">
+                        <form action="/admin/toggle_alarms" method="POST" style="margin: 0;">
+                            <button type="submit" class="btn {{ 'btn-success' if zobrazovat_poplachy else 'btn-danger' }}" style="padding: 10px 15px; font-size: 1rem;">
+                                {{ 'Poplachy ZAPNUTY' if zobrazovat_poplachy else 'Poplachy VYPNUTY' }}
+                            </button>
+                        </form>
+                        <!-- PING TLAČÍTKO MŮŽE ZŮSTAT JAKO FORMULÁŘ, TO SE DĚLÁ RUČNĚ -->
+                        <form action="/admin/test_connection" method="POST" style="margin: 0;">
+                            <button type="submit" class="btn" style="padding: 10px 15px; font-size: 1rem;">Test sítě (Ping)</button>
+                        </form>
+                    </div>
+                </div>
+                <div class="status-grid">
+                    <div class="status-item">
+                        <div class="status-label">Uptime RPI</div>
+                        <div id="uptime-val" class="status-value">{{ sys_info.uptime | default('00:00:00') }}</div>
+                    </div>
+                    <div class="status-item">
+                        <div class="status-label">Teplota CPU</div>
+                        <div id="cpu-temp-val" class="status-value">{{ sys_info.cpu_temp | default('--') }} °C</div>
+                    </div>
+                    <div class="status-item">
+                        <div class="status-label">Využití RAM</div>
+                        <div id="ram-usage-val" class="status-value">{{ sys_info.ram_usage | default('--') }} %</div>
+                        <div id="ram-text-val" style="font-size: 0.85rem; color: #888; margin-top: 5px; font-family: monospace;">
+                            {{ sys_info.ram_text | default('--') }}
+                        </div>
+                    </div>
+                    <div class="status-item">
+                        <div class="status-label">Telethon (Telegram API)</div>
+                        <div id="telethon-val" class="status-value {{ 'status-ok' if sys_info.telethon_connected else 'status-error' }}">
+                            {{ 'PŘIPOJENO' if sys_info.telethon_connected else 'ODPOJENO' }}
+                        </div>
+                    </div>
+                    <div class="status-item">
+                        <div class="status-label">Mapy.cz API</div>
+                        <div id="maps-val" class="status-value {{ 'status-ok' if sys_info.maps_api_ok else 'status-error' }}">
+                            {{ 'DOSTUPNÉ' if sys_info.maps_api_ok else 'CHYBA' }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dvousloupcový layout pro Parametry a Generátor -->
+            <div class="two-col-grid">
+                
+                <!-- 2. Konfigurace a API Klíče (.env) -->
+                <div class="admin-section">
+                    <div class="section-title">Konfigurace (.env)</div>
+                    <form action="/admin/config" method="POST">
+                        <div class="form-group">
+                            <span class="label">Délka poplachu (vteřiny)</span>
+                            <input type="number" name="alarm_timeout" value="{{ config.alarm_timeout | default(300) }}" min="10" max="3600">
+                        </div>
+                        
+                        <!-- Přidáno id="api_key_input" pro JS selekci -->
+                        <div class="form-group">
+                            <span class="label">Mapy.cz API Klíč</span>
+                            <input type="password" id="mapy_api_key" name="mapy_api_key" value="{{ env.mapy_api_key | default('') }}">
+                        </div>
+
+                        <!-- Tlačítko pro odhalení/skrytí hodnot v plain-text formátu -->
+                        <button type="button" class="btn btn-outline" onclick="toggleApiKeys()" style="width: 100%; font-size: 0.95rem; margin-bottom: 15px; padding: 10px;">Zobrazit / Skrýt nastavení (Text)</button>
+
+                        <button type="submit" class="btn btn-success" style="width: 100%;">Uložit nastavení</button>
+                    </form>
+                </div>
+
+                <!-- 3. Ruční simulace výjezdu -->
+                <div class="admin-section">
+                    <div class="section-title">Cvičný poplach</div>
+                    <form action="/admin/test_poplach" method="POST">
+                        <div class="form-group">
+                            <span class="label">Typ události</span>
+                            <input type="text" name="typ" placeholder="POŽÁR NÍZKÉ BUDOVY" required>
+                        </div>
+                        <div class="form-group">
+                            <span class="label">Místo události</span>
+                            <input type="text" name="adresa" placeholder="Hrádek nad Nisou, Sokolská" required>
+                        </div>
+                        <div class="form-group">
+                            <span class="label">Výjezdová technika</span>
+                            <input type="text" name="technika" placeholder="HLI 201" required>
+                        </div>
+                        <div class="form-group">
+                            <span class="label">Dopřesnění</span>
+                            <textarea name="popis" rows="2" placeholder="Informace k události..."></textarea>
+                        </div>
+                        <div class="form-group">
+                            <span class="label">Odkaz na mapu (URL zprávy / souřadnice)</span>
+                            <input type="text" name="mapa_url" placeholder="https://mapy.cz/zakladni?x=14.84&y=50.85&z=17">
+                        </div>
+                        <button type="submit" class="btn btn-danger" style="width: 100%; border-color: #ff4444;">Vyhlásit cvičný poplach</button>
+                    </form>
+                </div>
+
+            </div>
+
+            <!-- 4. Systémové Logy telegram -->
+            <div class="admin-section">
+                <div class="section-title">
+                    Živé logy Telethone
+                    <!-- Předěláno na obyčejné tlačítko bez formu -->
+                    <button type="button" class="btn" onclick="fetchAdminStatus()" style="padding: 10px 15px; font-size: 1rem;">Obnovit</button>
+                </div>
+                <div id="logs-telegram" class="log-console">{{ logs_telegram | default('Čekám na načtení logů...') }}</div>
+            </div>
+
+            <!-- 4.1 Systémové Logy gui -->
+            <div class="admin-section">
+                <div class="section-title">
+                    Živé logy GUI
+                    <!-- Předěláno na obyčejné tlačítko bez formu -->
+                    <button type="button" class="btn" onclick="fetchAdminStatus()" style="padding: 10px 15px; font-size: 1rem;">Obnovit</button>
+                </div>
+                <div id="logs-gui" class="log-console">{{ logs_gui | default('Čekám na načtení logů...') }}</div>
+            </div>
+
+            <!-- 5. Řízení napájení a služeb -->
+            <div class="admin-section">
+                <div class="section-title">Řízení systému</div>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
+                    <form action="/admin/restart_service" method="POST">
+                        <button type="submit" class="btn btn-danger" style="width: 100%;">Restartovat službu</button>
+                    </form>
+                    <form action="/admin/reboot_pi" method="POST" onsubmit="return confirm('Provést hard-reboot Raspberry Pi? Bude následovat výpadek relé a dashboardu.');">
+                        <button type="submit" class="btn btn-danger" style="width: 100%;">Reboot systému</button>
+                    </form>
+                </div>
+            </div>
+
+            <div style="text-align: center; margin-top: 20px;">
+                <a href="/" class="label" style="text-decoration: none; color: #888; font-weight: bold;">&larr; Zpět na Dashboard</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="developer-credit">Develop by Maxim Matouš</div>
+
+    <!-- SCRIPT PRO PŘEPÍNÁNÍ ZOBRAZENÍ HESEL -->
+    <script>
+        function toggleApiKeys() {
+            const mapyInput = document.getElementById('mapy_api_key');
+            if (mapyInput.type === 'password') {
+                mapyInput.type = 'text';
+            } else {
+                mapyInput.type = 'password';
+            }
+        }
+
+        // CHYTRÁ AKTUALIZACE LOGŮ SE ZACHOVÁNÍM SCROLLOVÁNÍ
+        function updateLogElement(elementId, newText) {
+            const el = document.getElementById(elementId);
+            if (!el) return;
+            
+            // Zjistíme, jestli je uživatel odscrollovaný úplně dole (tolerance 10px)
+            const isScrolledToBottom = el.scrollHeight - el.clientHeight <= el.scrollTop + 10;
+            
+            el.innerText = newText;
+            
+            // Pokud byl dole, posuneme ho po vložení nového textu zase úplně dolů
+            if (isScrolledToBottom) {
+                el.scrollTop = el.scrollHeight;
+            }
+        }
+
+        // ASYNCHRONNÍ STAŽENÍ DAT Z BACKENDU
+        async function fetchAdminStatus() {
+            try {
+                const response = await fetch('/admin/api/status');
+                if (!response.ok) return;
+                
+                const data = await response.json();
+                if (data.error) return; // Zamezí chybám, pokud vyprší session
+
+                // Aktualizace textů hardwaru
+                document.getElementById('uptime-val').innerText = data.sys_info.uptime;
+                document.getElementById('cpu-temp-val').innerText = data.sys_info.cpu_temp + ' °C';
+                document.getElementById('ram-usage-val').innerText = data.sys_info.ram_usage + ' %';
+                document.getElementById('ram-text-val').innerText = data.sys_info.ram_text;
+
+                // Aktualizace Telethon statusu (text i barva)
+                const telEl = document.getElementById('telethon-val');
+                telEl.innerText = data.sys_info.telethon_connected ? 'PŘIPOJENO' : 'ODPOJENO';
+                telEl.className = 'status-value ' + (data.sys_info.telethon_connected ? 'status-ok' : 'status-error');
+
+                // Aktualizace Mapy.cz statusu (text i barva)
+                const mapsEl = document.getElementById('maps-val');
+                mapsEl.innerText = data.sys_info.maps_api_ok ? 'DOSTUPNÉ' : 'CHYBA';
+                mapsEl.className = 'status-value ' + (data.sys_info.maps_api_ok ? 'status-ok' : 'status-error');
+
+                // Aktualizace logů
+                updateLogElement('logs-telegram', data.logs_telegram);
+                updateLogElement('logs-gui', data.logs_gui);
+
+            } catch (e) {
+                console.error("Chyba při asynchronní aktualizaci admin panelu:", e);
+            }
+        }
+
+        // Spustit smyčku – stáhne data každých 5000 ms (5 vteřin)
+        setInterval(fetchAdminStatus, 5000);
+        
+        // Spustit jednou okamžitě při načtení stránky, aby logy automaticky odscrollovaly dolů
+        setTimeout(fetchAdminStatus, 500);
+    </script>
+</body>
+</html>
