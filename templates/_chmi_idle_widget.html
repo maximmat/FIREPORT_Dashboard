@@ -1,0 +1,601 @@
+<style>
+    /* === ČHMÚ AMBIENT IDLE WIDGET === */
+    .idle-state {
+        justify-content: center;
+        gap: 6px;
+        padding: 24px 20px 36px;
+        box-sizing: border-box;
+    }
+    .idle-title {
+        font-size: 4.6rem;
+        letter-spacing: 0.06em;
+        line-height: 1.05;
+    }
+    .clock {
+        font-size: 8.5rem;
+        margin-top: 4px;
+        line-height: 1;
+    }
+
+    .chmi-dock {
+        margin-top: 32px;
+        width: min(940px, 90vw);
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        opacity: 0;
+        transition: opacity 0.4s ease;
+    }
+    .chmi-dock.visible {
+        opacity: 1;
+    }
+
+    /* Hydro karta */
+    .chmi-hydro-card {
+        background: #0a0a0a;
+        border: 1px solid #1b1b1b;
+        border-left: 3px solid #263244;
+        border-radius: 14px;
+        padding: 18px 22px;
+        display: grid;
+        grid-template-columns: 270px 1fr;
+        gap: 22px;
+        align-items: center;
+        box-sizing: border-box;
+    }
+    .chmi-hydro-card.spa-1 { border-left-color: #eab308; }
+    .chmi-hydro-card.spa-2 { border-left-color: #f97316; }
+    .chmi-hydro-card.spa-3,
+    .chmi-hydro-card.spa-4 { border-left-color: #ef4444; }
+
+    .chmi-clickable {
+        cursor: pointer;
+        transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+    }
+    .chmi-clickable:hover {
+        background: #111;
+        border-color: #2f2f2f;
+    }
+    .chmi-alerts-calm.chmi-clickable:hover {
+        background: transparent;
+        color: #777;
+    }
+
+    .chmi-hydro-info {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        min-width: 0;
+    }
+    .chmi-eyebrow {
+        font-size: 0.78rem;
+        letter-spacing: 0.09em;
+        text-transform: uppercase;
+        color: #666;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .chmi-level-row {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+        margin-top: 2px;
+    }
+    .chmi-level-val {
+        font-size: 3rem;
+        font-weight: 700;
+        font-family: monospace;
+        color: #cbd5e1;
+        line-height: 1;
+    }
+    .chmi-hydro-card.spa-1 .chmi-level-val { color: #fde047; }
+    .chmi-hydro-card.spa-2 .chmi-level-val { color: #fb923c; }
+    .chmi-hydro-card.spa-3 .chmi-level-val,
+    .chmi-hydro-card.spa-4 .chmi-level-val { color: #f87171; }
+
+    .chmi-level-unit {
+        font-size: 1.2rem;
+        color: #64748b;
+        font-family: monospace;
+    }
+    .chmi-trend {
+        font-size: 0.9rem;
+        font-family: monospace;
+        color: #64748b;
+        padding: 2px 7px;
+        border-radius: 6px;
+        background: #121212;
+        border: 1px solid #1f1f1f;
+    }
+    .chmi-trend.rising { color: #93c5fd; border-color: #1e3a5f; }
+    .chmi-trend.falling { color: #6b7280; }
+
+    .chmi-meta {
+        font-size: 0.85rem;
+        color: #666;
+        margin-top: 4px;
+        font-family: monospace;
+    }
+    .chmi-forecast-note {
+        font-size: 0.85rem;
+        color: #7a8fa6;
+        margin-top: 2px;
+    }
+    .chmi-spa-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        align-self: flex-start;
+        margin-top: 6px;
+        padding: 3px 9px;
+        border-radius: 999px;
+        font-size: 0.76rem;
+        letter-spacing: 0.04em;
+        color: #666;
+        background: #111;
+        border: 1px solid #1f1f1f;
+    }
+    .chmi-spa-pill.spa-1 { color: #fde047; border-color: rgba(234, 179, 8, 0.35); background: rgba(234, 179, 8, 0.08); }
+    .chmi-spa-pill.spa-2 { color: #fb923c; border-color: rgba(249, 115, 22, 0.35); background: rgba(249, 115, 22, 0.08); }
+    .chmi-spa-pill.spa-3,
+    .chmi-spa-pill.spa-4 { color: #f87171; border-color: rgba(239, 68, 68, 0.4); background: rgba(239, 68, 68, 0.1); }
+
+    /* SVG graf */
+    .chmi-chart-wrap {
+        width: 100%;
+        height: 140px;
+        position: relative;
+    }
+    .chmi-chart-wrap svg {
+        width: 100%;
+        height: 100%;
+        display: block;
+    }
+
+    /* Výstrahy ČHMÚ */
+    .chmi-alerts-wrap {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+    .chmi-alerts-calm {
+        text-align: center;
+        font-size: 0.85rem;
+        color: #3a3a3a;
+        letter-spacing: 0.04em;
+        padding: 4px 0;
+    }
+    .chmi-alert-pill {
+        background: #0a0a0a;
+        border: 1px solid #1b1b1b;
+        border-left: 3px solid #eab308;
+        border-radius: 10px;
+        padding: 10px 16px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+    }
+    .chmi-alert-pill.level-yellow { border-left-color: #eab308; }
+    .chmi-alert-pill.level-orange { border-left-color: #f97316; }
+    .chmi-alert-pill.level-red    { border-left-color: #ef4444; }
+
+    .chmi-alert-left {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+    }
+    .chmi-alert-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        flex-shrink: 0;
+        background: #eab308;
+    }
+    .level-orange .chmi-alert-dot { background: #f97316; }
+    .level-red .chmi-alert-dot    { background: #ef4444; }
+
+    .chmi-alert-area {
+        font-size: 0.8rem;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: #666;
+        flex-shrink: 0;
+    }
+    .chmi-alert-event {
+        font-size: 0.98rem;
+        font-weight: 600;
+        color: #d4d4d8;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .chmi-alert-time {
+        font-size: 0.84rem;
+        font-family: monospace;
+        color: #777;
+        flex-shrink: 0;
+    }
+
+    @media (max-width: 820px) {
+        .chmi-hydro-card {
+            grid-template-columns: 1fr;
+            gap: 14px;
+        }
+        .idle-title { font-size: 3.2rem; }
+        .clock { font-size: 6rem; }
+    }
+</style>
+
+<div id="chmi-dock" class="chmi-dock" style="display: none;">
+    <div id="chmi-hydro-card" class="chmi-hydro-card" style="display: none;">
+        <div class="chmi-hydro-info">
+            <div id="chmi-stream-label" class="chmi-eyebrow">---</div>
+            <div class="chmi-level-row">
+                <span id="chmi-level-val" class="chmi-level-val">--</span>
+                <span class="chmi-level-unit">cm</span>
+                <span id="chmi-trend" class="chmi-trend">→</span>
+            </div>
+            <div id="chmi-meta" class="chmi-meta">-- m³/s</div>
+            <div id="chmi-forecast-note" class="chmi-forecast-note"></div>
+            <div id="chmi-spa-pill" class="chmi-spa-pill">Normální stav</div>
+        </div>
+        <div id="chmi-chart-wrap" class="chmi-chart-wrap"></div>
+    </div>
+
+    <div id="chmi-alerts-wrap" class="chmi-alerts-wrap" style="display: none;"></div>
+</div>
+
+<script>
+(function() {
+    const CHMI_CLICKABLE = {{ 'true' if chmi_clickable else 'false' }};
+    let lastChmiVersion = null;
+    let lastReloadVersion = null;
+    let currentHydroUrl = 'https://hydro.chmi.cz/';
+    let currentAlertsUrl = 'https://vystrahy-cr.chmi.cz/';
+
+    const SPA_LABELS = {
+        0: 'Normální stav',
+        1: '1. SPA · Bdělost',
+        2: '2. SPA · Pohotovost',
+        3: '3. SPA · Ohrožení',
+        4: '3. SPA · Extrémní povodeň'
+    };
+
+    function escapeHtml(str) {
+        return String(str || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function fmtTime(ms) {
+        const d = new Date(ms);
+        return d.toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function renderHydroChart(hydro) {
+        const wrap = document.getElementById('chmi-chart-wrap');
+        const hist = Array.isArray(hydro.history) ? hydro.history : [];
+        const fcst = Array.isArray(hydro.forecast) ? hydro.forecast : [];
+
+        if (hist.length === 0 && fcst.length === 0) {
+            wrap.innerHTML = '<div style="color:#444;font-size:0.85rem;display:flex;align-items:center;justify-content:center;height:100%;">Graf není k dispozici</div>';
+            return;
+        }
+
+        const W = 580, H = 140;
+        const padL = 38, padR = 14, padT = 18, padB = 22;
+        const plotW = W - padL - padR;
+        const plotH = H - padT - padB;
+
+        // Spojit historii a předpověď (pro plynulé navázání přerušované čáry)
+        const fcstConnected = (hist.length && fcst.length) ? [hist[hist.length - 1], ...fcst] : fcst;
+        const allPts = [...hist, ...fcst];
+
+        const minT = allPts[0].t;
+        const maxT = Math.max(allPts[allPts.length - 1].t, minT + 3600 * 1000);
+
+        let rawMinV = Math.min(...allPts.map(p => p.v));
+        let rawMaxV = Math.max(...allPts.map(p => p.v));
+
+        const spa1 = hydro.spa_thresholds && hydro.spa_thresholds.spa1 ? Number(hydro.spa_thresholds.spa1) : null;
+        const showSpa1 = spa1 !== null && rawMaxV >= spa1 * 0.65;
+        if (showSpa1) rawMaxV = Math.max(rawMaxV, spa1);
+
+        // Zajistit rozumný rozsah osy Y (min 30 cm rozpětí)
+        const span = Math.max(rawMaxV - rawMinV, 30);
+        let minV = Math.max(0, Math.floor((rawMinV - span * 0.15) / 5) * 5);
+        let maxV = Math.ceil((rawMaxV + span * 0.18) / 5) * 5;
+        if (maxV <= minV) maxV = minV + 30;
+
+        const mapX = t => padL + ((t - minT) / (maxT - minT)) * plotW;
+        const mapY = v => padT + plotH - ((v - minV) / (maxV - minV)) * plotH;
+
+        const toPolyline = pts => pts.map(p => `${mapX(p.t).toFixed(1)},${mapY(p.v).toFixed(1)}`).join(' ');
+
+        const histLine = hist.length ? toPolyline(hist) : '';
+        const fcstLine = fcstConnected.length > 1 ? toPolyline(fcstConnected) : '';
+
+        // Plocha pod naměřenou křivkou
+        let histArea = '';
+        if (hist.length > 1) {
+            const firstX = mapX(hist[0].t).toFixed(1);
+            const lastX = mapX(hist[hist.length - 1].t).toFixed(1);
+            const baseY = (padT + plotH).toFixed(1);
+            histArea = `${firstX},${baseY} ${histLine} ${lastX},${baseY}`;
+        }
+
+        // Plocha pod předpovědí
+        let fcstArea = '';
+        if (fcstConnected.length > 1) {
+            const firstX = mapX(fcstConnected[0].t).toFixed(1);
+            const lastX = mapX(fcstConnected[fcstConnected.length - 1].t).toFixed(1);
+            const baseY = (padT + plotH).toFixed(1);
+            fcstArea = `${firstX},${baseY} ${fcstLine} ${lastX},${baseY}`;
+        }
+
+        // Barva křivky podle SPA
+        const lineColor = hydro.spa_level >= 3 ? '#f87171'
+                        : hydro.spa_level === 2 ? '#fb923c'
+                        : hydro.spa_level === 1 ? '#facc15'
+                        : '#3b82f6';
+
+        // Horizontální mřížka (3 linky: min, mid, max)
+        const midV = Math.round((minV + maxV) / 2);
+        const yTicks = [minV, midV, maxV];
+        let gridSvg = yTicks.map(v => {
+            const y = mapY(v).toFixed(1);
+            return `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#171717" stroke-width="1"/>` +
+                   `<text x="${padL - 6}" y="${(parseFloat(y) + 3.5).toFixed(1)}" text-anchor="end" fill="#525252" font-size="10" font-family="monospace">${v}</text>`;
+        }).join('');
+
+        // Referenční linka 1. SPA (jen pokud se hladina blíží)
+        let spaSvg = '';
+        if (showSpa1) {
+            const sy = mapY(spa1).toFixed(1);
+            spaSvg = `<line x1="${padL}" y1="${sy}" x2="${W - padR}" y2="${sy}" stroke="rgba(234,179,8,0.45)" stroke-width="1" stroke-dasharray="3 3"/>` +
+                     `<text x="${W - padR - 2}" y="${(parseFloat(sy) - 4).toFixed(1)}" text-anchor="end" fill="#a16207" font-size="9.5" font-family="monospace">1. SPA (${spa1} cm)</text>`;
+        }
+
+        // Svislá dělicí čára "teď"
+        let nowSvg = '';
+        let nowDotSvg = '';
+        const nowPt = hist.length ? hist[hist.length - 1] : null;
+        if (nowPt) {
+            const nx = mapX(nowPt.t).toFixed(1);
+            const ny = mapY(nowPt.v).toFixed(1);
+            if (fcst.length) {
+                nowSvg = `<line x1="${nx}" y1="${padT}" x2="${nx}" y2="${padT + plotH}" stroke="#2a2a2a" stroke-width="1" stroke-dasharray="2 3"/>`;
+            }
+            nowDotSvg = `<circle cx="${nx}" cy="${ny}" r="3.5" fill="${lineColor}" stroke="#0a0a0a" stroke-width="1.5"/>`;
+        }
+
+        // Časové popisky na ose X
+        let xLabelsSvg = '';
+        const baseYLabel = H - 5;
+        if (hist.length) {
+            xLabelsSvg += `<text x="${mapX(hist[0].t).toFixed(1)}" y="${baseYLabel}" text-anchor="start" fill="#4b5563" font-size="10" font-family="monospace">${fmtTime(hist[0].t)}</text>`;
+        }
+        if (nowPt) {
+            const nx = mapX(nowPt.t);
+            const anchor = fcst.length ? 'middle' : 'end';
+            xLabelsSvg += `<text x="${nx.toFixed(1)}" y="${baseYLabel}" text-anchor="${anchor}" fill="#777" font-size="10" font-family="monospace">teď</text>`;
+        }
+        if (fcst.length) {
+            const lastFcst = fcst[fcst.length - 1];
+            const hoursAhead = Math.round((lastFcst.t - (nowPt ? nowPt.t : minT)) / 3600000);
+            xLabelsSvg += `<text x="${mapX(lastFcst.t).toFixed(1)}" y="${baseYLabel}" text-anchor="end" fill="#4b5563" font-size="10" font-family="monospace">+${hoursAhead}h</text>`;
+
+            // Špička předpovědi (pokud je výrazněji nad aktuálním stavem)
+            let peakPt = fcst[0];
+            for (const p of fcst) { if (p.v > peakPt.v) peakPt = p; }
+            if (nowPt && peakPt.v >= nowPt.v + 5) {
+                const px = mapX(peakPt.t).toFixed(1);
+                const py = mapY(peakPt.v).toFixed(1);
+                nowDotSvg += `<circle cx="${px}" cy="${py}" r="2.8" fill="#93c5fd" opacity="0.9"/>` +
+                             `<text x="${px}" y="${Math.max(padT + 9, parseFloat(py) - 6).toFixed(1)}" text-anchor="middle" fill="#7aa2d4" font-size="9.5" font-family="monospace">${Math.round(peakPt.v)}</text>`;
+            }
+        }
+
+        // Legenda vpravo nahoře
+        const legendSvg = `
+            <g font-size="9.5" font-family="Segoe UI, sans-serif" fill="#555">
+                <line x1="${W - 146}" y1="9" x2="${W - 132}" y2="9" stroke="${lineColor}" stroke-width="2"/>
+                <text x="${W - 128}" y="12">měření</text>
+                ${fcst.length ? `
+                <line x1="${W - 82}" y1="9" x2="${W - 68}" y2="9" stroke="#60a5fa" stroke-width="1.8" stroke-dasharray="3 2"/>
+                <text x="${W - 64}" y="12">předpověď</text>
+                ` : ''}
+            </g>`;
+
+        wrap.innerHTML = `
+            <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+                <defs>
+                    <linearGradient id="chmiHistGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="${lineColor}" stop-opacity="0.22"/>
+                        <stop offset="100%" stop-color="${lineColor}" stop-opacity="0.0"/>
+                    </linearGradient>
+                    <linearGradient id="chmiFcstGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#60a5fa" stop-opacity="0.10"/>
+                        <stop offset="100%" stop-color="#60a5fa" stop-opacity="0.0"/>
+                    </linearGradient>
+                </defs>
+                ${gridSvg}
+                ${spaSvg}
+                ${nowSvg}
+                ${histArea ? `<polygon points="${histArea}" fill="url(#chmiHistGrad)"/>` : ''}
+                ${fcstArea ? `<polygon points="${fcstArea}" fill="url(#chmiFcstGrad)"/>` : ''}
+                ${histLine ? `<polyline points="${histLine}" fill="none" stroke="${lineColor}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>` : ''}
+                ${fcstLine ? `<polyline points="${fcstLine}" fill="none" stroke="#60a5fa" stroke-width="1.8" stroke-dasharray="5 4" stroke-linejoin="round" stroke-linecap="round" opacity="0.85"/>` : ''}
+                ${nowDotSvg}
+                ${xLabelsSvg}
+                ${legendSvg}
+            </svg>`;
+    }
+
+    function renderHydro(hydro) {
+        const card = document.getElementById('chmi-hydro-card');
+        if (!hydro || !hydro.ok) {
+            card.style.display = 'none';
+            return false;
+        }
+        card.style.display = 'grid';
+        const spa = hydro.spa_level || 0;
+        card.className = 'chmi-hydro-card' + (spa > 0 ? ` spa-${spa}` : '') + (CHMI_CLICKABLE ? ' chmi-clickable' : '');
+        currentHydroUrl = hydro.chmi_url || 'https://hydro.chmi.cz/';
+        if (CHMI_CLICKABLE) {
+            card.title = 'Otevřít detail stanice na webu ČHMÚ';
+            card.onclick = () => window.open(currentHydroUrl, '_blank', 'noopener');
+        }
+
+        document.getElementById('chmi-stream-label').textContent = `${hydro.stream_name} · ${hydro.station_name}`;
+        document.getElementById('chmi-level-val').textContent = hydro.level_cm !== null ? Math.round(hydro.level_cm) : '--';
+
+        const trendEl = document.getElementById('chmi-trend');
+        if (hydro.trend === 'rising') {
+            trendEl.textContent = `↗ +${hydro.trend_diff_cm}`;
+            trendEl.className = 'chmi-trend rising';
+        } else if (hydro.trend === 'falling') {
+            trendEl.textContent = `↘ ${hydro.trend_diff_cm}`;
+            trendEl.className = 'chmi-trend falling';
+        } else {
+            trendEl.textContent = '→ ustálený';
+            trendEl.className = 'chmi-trend';
+        }
+
+        const metaParts = [];
+        if (hydro.flow_m3s !== null && hydro.flow_m3s !== undefined) {
+            metaParts.push(`${String(hydro.flow_m3s).replace('.', ',')} m³/s`);
+        }
+        if (hydro.measured_at) {
+            metaParts.push(`stav ${hydro.measured_at}`);
+        }
+        document.getElementById('chmi-meta').textContent = metaParts.join(' · ');
+
+        const fcstEl = document.getElementById('chmi-forecast-note');
+        if (hydro.has_forecast && hydro.forecast_max_cm !== null) {
+            const fcstText = `Předpověď max ${Math.round(hydro.forecast_max_cm)} cm (${hydro.forecast_max_at})`;
+            fcstEl.textContent = fcstText;
+            fcstEl.style.color = hydro.forecast_max_spa >= 1 ? '#fbbf24' : '#7a8fa6';
+        } else {
+            fcstEl.textContent = '';
+        }
+
+        const spaPill = document.getElementById('chmi-spa-pill');
+        spaPill.className = 'chmi-spa-pill' + (spa > 0 ? ` spa-${spa}` : '');
+        const spa1Limit = hydro.spa_thresholds && hydro.spa_thresholds.spa1;
+        spaPill.textContent = spa > 0
+            ? (SPA_LABELS[spa] || `${spa}. SPA`)
+            : (spa1Limit ? `Normální stav · 1. SPA ${spa1Limit} cm` : 'Normální stav');
+
+        renderHydroChart(hydro);
+        return true;
+    }
+
+    function renderAlerts(alertsData, orpName) {
+        const wrap = document.getElementById('chmi-alerts-wrap');
+        if (!alertsData || !alertsData.ok) {
+            wrap.style.display = 'none';
+            return false;
+        }
+        wrap.style.display = 'flex';
+        const list = Array.isArray(alertsData.alerts) ? alertsData.alerts : [];
+        currentAlertsUrl = alertsData.chmi_url || 'https://vystrahy-cr.chmi.cz/';
+        const clickCls = CHMI_CLICKABLE ? ' chmi-clickable' : '';
+        const clickAttr = CHMI_CLICKABLE ? ' title="Otevřít výstrahy na webu ČHMÚ"' : '';
+
+        if (list.length === 0) {
+            wrap.innerHTML = `<div class="chmi-alerts-calm${clickCls}"${clickAttr}>ČHMÚ · ${escapeHtml(orpName)} — bez aktivních výstrah</div>`;
+            if (CHMI_CLICKABLE) {
+                wrap.onclick = () => window.open(currentAlertsUrl, '_blank', 'noopener');
+            }
+            return true;
+        }
+
+        const shown = list.slice(0, 2);
+        const extra = list.length - shown.length;
+
+        let html = shown.map((a, idx) => {
+            const lvlClass = `level-${a.color || 'yellow'}`;
+            const extraBadge = (idx === shown.length - 1 && extra > 0)
+                ? ` <span style="color:#666;font-weight:400;">(+${extra} další)</span>`
+                : '';
+            return `
+                <div class="chmi-alert-pill ${lvlClass}${clickCls}"${clickAttr}>
+                    <div class="chmi-alert-left">
+                        <span class="chmi-alert-dot"></span>
+                        <span class="chmi-alert-area">ČHMÚ · ${escapeHtml(orpName)}</span>
+                        <span class="chmi-alert-event">${escapeHtml(a.event)}${extraBadge}</span>
+                    </div>
+                    <span class="chmi-alert-time">${escapeHtml(a.time_label)}</span>
+                </div>`;
+        }).join('');
+
+        wrap.innerHTML = html;
+        if (CHMI_CLICKABLE) {
+            wrap.onclick = () => window.open(currentAlertsUrl, '_blank', 'noopener');
+        }
+        return true;
+    }
+
+    async function fetchChmi() {
+        try {
+            const resp = await fetch('/api/chmi');
+            if (!resp.ok) return;
+            const data = await resp.json();
+
+            const dock = document.getElementById('chmi-dock');
+            let anyVisible = false;
+
+            if (data.hydro_enabled) {
+                anyVisible = renderHydro(data.hydro) || anyVisible;
+            } else {
+                document.getElementById('chmi-hydro-card').style.display = 'none';
+            }
+
+            if (data.alerts_enabled) {
+                anyVisible = renderAlerts(data.alerts, data.orp_name) || anyVisible;
+            } else {
+                document.getElementById('chmi-alerts-wrap').style.display = 'none';
+            }
+
+            if (anyVisible) {
+                dock.style.display = 'flex';
+                requestAnimationFrame(() => dock.classList.add('visible'));
+            } else {
+                dock.style.display = 'none';
+            }
+        } catch (e) {
+            console.error('Chyba při načítání ČHMÚ dat:', e);
+        }
+    }
+
+    window.syncChmiVersion = function(ver) {
+        if (lastChmiVersion === null) {
+            lastChmiVersion = ver;
+            return;
+        }
+        if (ver !== lastChmiVersion) {
+            lastChmiVersion = ver;
+            fetchChmi();
+        }
+    };
+
+    window.syncPageReload = function(ver) {
+        if (lastReloadVersion === null) {
+            lastReloadVersion = ver;
+            return;
+        }
+        if (ver !== lastReloadVersion) {
+            window.location.reload();
+        }
+    };
+
+    fetchChmi();
+    setInterval(fetchChmi, 60000);
+})();
+</script>

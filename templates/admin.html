@@ -112,7 +112,7 @@
             flex-direction: column;
         }
 
-        input[type="number"], input[type="text"], input[type="password"], textarea {
+        input[type="number"], input[type="text"], input[type="password"], textarea, select {
             background-color: #000;
             color: #fff;
             border: 1px solid #333;
@@ -124,10 +124,33 @@
             box-sizing: border-box;
         }
 
-        input:focus, textarea:focus {
+        input:focus, textarea:focus, select:focus {
             outline: none;
             border-color: #ff4444;
             box-shadow: 0 0 10px rgba(255, 68, 68, 0.2);
+        }
+
+        .checkbox-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 18px;
+            cursor: pointer;
+            font-size: 1.1rem;
+            color: #ddd;
+        }
+
+        .checkbox-row input[type="checkbox"] {
+            width: 20px;
+            height: 20px;
+            accent-color: #00e676;
+            cursor: pointer;
+        }
+
+        .hint {
+            font-size: 0.85rem;
+            color: #777;
+            margin-top: 6px;
         }
 
         /* Zobrazení logů */
@@ -194,6 +217,9 @@
                             <button type="submit" class="btn {{ 'btn-success' if zobrazovat_poplachy else 'btn-danger' }}" style="padding: 10px 15px; font-size: 1rem;">
                                 {{ 'Poplachy ZAPNUTY' if zobrazovat_poplachy else 'Poplachy VYPNUTY' }}
                             </button>
+                        </form>
+                        <form action="/admin/refresh_displays" method="POST" style="margin: 0;">
+                            <button type="submit" class="btn btn-outline" style="padding: 10px 15px; font-size: 1rem;">Refresh displejů</button>
                         </form>
                         <!-- PING TLAČÍTKO MŮŽE ZŮSTAT JAKO FORMULÁŘ, TO SE DĚLÁ RUČNĚ -->
                         <form action="/admin/test_connection" method="POST" style="margin: 0;">
@@ -285,6 +311,74 @@
                     </form>
                 </div>
 
+            </div>
+
+            <!-- 3.5 ČHMÚ – Stav vody & Výstrahy na Idle screenu -->
+            <div class="admin-section">
+                <div class="section-title">
+                    ČHMÚ – Stav vody &amp; Výstrahy (Idle screen)
+                    <span id="chmi-stations-status" style="font-size: 0.9rem; color: #777; font-weight: 400;">Načítám číselník stanic...</span>
+                </div>
+                <form action="/admin/chmi_config" method="POST">
+                    <div class="two-col-grid">
+                        <!-- Levý sloupec: Vodní tok -->
+                        <div>
+                            <label class="checkbox-row">
+                                <input type="checkbox" name="chmi_hydro_enabled" {{ 'checked' if chmi_config.hydro_enabled else '' }}>
+                                <span>Zobrazovat stav vody a předpověď</span>
+                            </label>
+
+                            <div class="form-group">
+                                <span class="label">Vyhledat vodní tok / stanici ČHMÚ</span>
+                                <input type="text" id="chmi-station-filter" placeholder="Např. Nisa, Hrádek, 320000..." oninput="filterChmiStations()">
+                            </div>
+
+                            <div class="form-group">
+                                <span class="label">Vybraný hlásný profil (DBC)</span>
+                                <select id="chmi-station-select" onchange="onStationSelectChange()">
+                                    <option value="{{ chmi_config.hydro_dbc }}">Aktuální DBC: {{ chmi_config.hydro_dbc }}</option>
+                                </select>
+                                <span class="hint">Stanice s [P] mají od ČHMÚ i modelovou předpověď hladiny.</span>
+                            </div>
+
+                            <div class="form-group">
+                                <span class="label">Kód stanice (DBC)</span>
+                                <input type="text" id="chmi_hydro_dbc" name="chmi_hydro_dbc" value="{{ chmi_config.hydro_dbc }}" placeholder="320000">
+                            </div>
+                        </div>
+
+                        <!-- Pravý sloupec: Výstrahy ČHMÚ -->
+                        <div>
+                            <label class="checkbox-row">
+                                <input type="checkbox" name="chmi_alerts_enabled" {{ 'checked' if chmi_config.alerts_enabled else '' }}>
+                                <span>Zobrazovat aktuální výstrahy ČHMÚ</span>
+                            </label>
+
+                            <div class="form-group">
+                                <span class="label">Rychlý výběr oblasti (ORP)</span>
+                                <select id="chmi-orp-select" onchange="onOrpSelectChange()">
+                                    <option value="">-- vybrat ze seznamu nebo zadat kód níže --</option>
+                                    {% for code, name in chmi_orps %}
+                                    <option value="{{ code }}" {{ 'selected' if chmi_config.orp_code == code else '' }}>{{ name }} ({{ code }})</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+
+                            <div class="form-group">
+                                <span class="label">Kód ORP (CISORP)</span>
+                                <input type="text" id="chmi_orp_code" name="chmi_orp_code" value="{{ chmi_config.orp_code }}" placeholder="5105">
+                                <span class="hint">Hrádek nad Nisou spadá do ORP Liberec (CISORP 5105).</span>
+                            </div>
+
+                            <div class="form-group">
+                                <span class="label">Zobrazovaný název oblasti</span>
+                                <input type="text" id="chmi_orp_name" name="chmi_orp_name" value="{{ chmi_config.orp_name }}" placeholder="Hrádek nad Nisou">
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-success" style="width: 100%;">Uložit nastavení ČHMÚ</button>
+                </form>
             </div>
 
             <!-- 4. Systémové Logy telegram -->
@@ -394,6 +488,81 @@
         
         // Spustit jednou okamžitě při načtení stránky, aby logy automaticky odscrollovaly dolů
         setTimeout(fetchAdminStatus, 500);
+
+        // --- ČHMÚ ČÍSELNÍK STANIC ---
+        let allChmiStations = [];
+
+        function renderChmiStationOptions(list) {
+            const sel = document.getElementById('chmi-station-select');
+            const currentDbc = document.getElementById('chmi_hydro_dbc').value.trim();
+            sel.innerHTML = '';
+            const limited = list.slice(0, 120);
+            limited.forEach(s => {
+                const opt = document.createElement('option');
+                opt.value = s.dbc;
+                opt.textContent = s.label + (s.is_forecast ? ' [P]' : '');
+                if (s.dbc === currentDbc) opt.selected = true;
+                sel.appendChild(opt);
+            });
+            if (list.length > 120) {
+                const more = document.createElement('option');
+                more.disabled = true;
+                more.textContent = `... a dalších ${list.length - 120} stanic (upřesněte vyhledávání)`;
+                sel.appendChild(more);
+            }
+        }
+
+        function filterChmiStations() {
+            const q = document.getElementById('chmi-station-filter').value.trim().toLowerCase();
+            if (!q) {
+                renderChmiStationOptions(allChmiStations);
+                return;
+            }
+            const filtered = allChmiStations.filter(s =>
+                s.label.toLowerCase().includes(q) || s.dbc.includes(q)
+            );
+            renderChmiStationOptions(filtered);
+            if (filtered.length === 1) {
+                document.getElementById('chmi_hydro_dbc').value = filtered[0].dbc;
+            }
+        }
+
+        function onStationSelectChange() {
+            const sel = document.getElementById('chmi-station-select');
+            if (sel.value) {
+                document.getElementById('chmi_hydro_dbc').value = sel.value;
+            }
+        }
+
+        function onOrpSelectChange() {
+            const sel = document.getElementById('chmi-orp-select');
+            if (sel.value) {
+                document.getElementById('chmi_orp_code').value = sel.value;
+            }
+        }
+
+        async function loadChmiStations() {
+            const statusEl = document.getElementById('chmi-stations-status');
+            try {
+                const resp = await fetch('/admin/api/chmi_stations');
+                if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                const data = await resp.json();
+                allChmiStations = data.stations || [];
+                const currentDbc = document.getElementById('chmi_hydro_dbc').value.trim();
+                const current = allChmiStations.find(s => s.dbc === currentDbc);
+                // Přesunout aktuálně zvolenou stanici na začátek seznamu, aby byla hned vidět
+                if (current) {
+                    const ordered = [current, ...allChmiStations.filter(s => s.dbc !== currentDbc)];
+                    renderChmiStationOptions(ordered);
+                } else {
+                    renderChmiStationOptions(allChmiStations);
+                }
+                statusEl.textContent = `Načteno ${allChmiStations.length} stanic ČHMÚ`;
+            } catch (e) {
+                statusEl.textContent = 'Číselník nedostupný (lze zadat DBC ručně)';
+            }
+        }
+        loadChmiStations();
     </script>
 </body>
 </html>

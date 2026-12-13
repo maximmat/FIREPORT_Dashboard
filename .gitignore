@@ -1,7 +1,13 @@
 # Citlivé soubory a konfigurace
 .env
+.env.*
+!.env.example
+.backups/
 *.bak
+*.old
 *.log
+*.session
+*.session-journal
 
 # Python
 __pycache__/

@@ -5,9 +5,10 @@ import time
 from flask import Flask, render_template, jsonify, request, redirect, url_for, session
 from urllib.parse import urlparse, parse_qs
 import logging
+import chmi_service
 
-
-load_dotenv()
+ENV_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), '.env')
+load_dotenv(ENV_PATH)
 
 app = Flask(__name__)
 
@@ -18,11 +19,11 @@ app.secret_key = os.getenv("FLASK_SECRET_KEY", "tajny-klic-fireport-dashboard")
 ADMIN_PIN = os.getenv("ADMIN_PIN", "150")
 
 # --- KONFIGURACE ---
-TIMEOUT_SEKUND = int(os.getenv("ALARM_TIMEOUT", 120))
+TIMEOUT_SEKUND = int(os.getenv("ALARM_TIMEOUT", 360))
 TIMEOUT_OFFLINE = 300
 
-ENV_PATH = os.path.join(os.path.dirname(__file__), '.env')
 MAPY_CZ_API_KEY = os.getenv("MAPY_CZ_API_KEY")
+
 
 if not MAPY_CZ_API_KEY:
 	print("VAROVÁNÍ: MAPY_CZ_API_KEY není nastaven v .env souboru!")
@@ -38,8 +39,11 @@ stav = {
 	"technika": "",
 	"mapa_overview": "", # URL pro horní mapu
 	"mapa_detail": "",    # URL pro spodní mapu
-	"zobrazovat_poplachy": True
+	"zobrazovat_poplachy": True,
+	"chmi_version": int(time.time()),
+	"reload_version": int(time.time())
 }
+
 
 def get_sys_info():
 	try:
@@ -99,6 +103,16 @@ def get_logs_gui():
 	except FileNotFoundError:
 		return "Příkaz journalctl neexistuje."
 
+def get_chmi_config():
+	return {
+		"hydro_enabled": os.getenv("CHMI_HYDRO_ENABLED", "1") == "1",
+		"hydro_dbc": os.getenv("CHMI_HYDRO_DBC", "320000").strip(),
+		"alerts_enabled": os.getenv("CHMI_ALERTS_ENABLED", "1") == "1",
+		"orp_code": os.getenv("CHMI_ORP_CODE", "5105").strip(),
+		"orp_name": os.getenv("CHMI_ORP_NAME", "Hrádek nad Nisou").strip(),
+	}
+
+
 @app.route('/')
 def index():
 	return render_template('index.html')
@@ -141,6 +155,8 @@ def admin():
 		sys_info=get_sys_info(),
 		env=env_data,
 		config=config_data,
+		chmi_config=get_chmi_config(),
+		chmi_orps=chmi_service.COMMON_ORPS,
 		logs_telegram=get_logs_telegram(),
 		logs_gui=get_logs_gui(),
 		zobrazovat_poplachy=stav["zobrazovat_poplachy"]
@@ -163,6 +179,16 @@ def toggle_alarms():
 	stav["zobrazovat_poplachy"] = not stav["zobrazovat_poplachy"]
 	return redirect(url_for('admin'))
 
+
+@app.route('/admin/refresh_displays', methods=['POST'])
+def refresh_displays():
+	global stav
+	chmi_service.invalidate_cache()
+	now_ms = int(time.time() * 1000)
+	stav["chmi_version"] = now_ms
+	stav["reload_version"] = now_ms
+	return redirect(url_for('admin'))
+
 @app.route('/admin/config', methods=['POST'])
 def save_config():
 	global TIMEOUT_SEKUND
@@ -177,9 +203,50 @@ def save_config():
 	except ValueError:
 		pass
 
-	load_dotenv(override=True)
+	load_dotenv(ENV_PATH, override=True)
 
 	return redirect(url_for('admin'))
+
+
+@app.route('/admin/chmi_config', methods=['POST'])
+def save_chmi_config():
+	hydro_enabled = "1" if request.form.get("chmi_hydro_enabled") == "on" else "0"
+	hydro_dbc = request.form.get("chmi_hydro_dbc", "320000").strip()
+	alerts_enabled = "1" if request.form.get("chmi_alerts_enabled") == "on" else "0"
+	orp_code = request.form.get("chmi_orp_code", "5105").strip()
+	orp_name = request.form.get("chmi_orp_name", "").strip()
+
+	set_key(ENV_PATH, "CHMI_HYDRO_ENABLED", hydro_enabled)
+	set_key(ENV_PATH, "CHMI_HYDRO_DBC", hydro_dbc)
+	set_key(ENV_PATH, "CHMI_ALERTS_ENABLED", alerts_enabled)
+	set_key(ENV_PATH, "CHMI_ORP_CODE", orp_code)
+	set_key(ENV_PATH, "CHMI_ORP_NAME", orp_name)
+
+	load_dotenv(ENV_PATH, override=True)
+	chmi_service.invalidate_cache()
+	stav["chmi_version"] = int(time.time() * 1000)
+	return redirect(url_for('admin'))
+
+
+@app.route('/admin/api/chmi_stations')
+def admin_api_chmi_stations():
+	if not session.get('logged_in'):
+		return jsonify({"error": "Neautorizováno"}), 401
+	return jsonify({"stations": chmi_service.get_stations_list()})
+
+
+@app.route('/api/chmi')
+def api_chmi():
+	cfg = get_chmi_config()
+	hydro = chmi_service.get_hydro_data(cfg["hydro_dbc"]) if (cfg["hydro_enabled"] and cfg["hydro_dbc"]) else None
+	alerts = chmi_service.get_alerts_data(cfg["orp_code"]) if (cfg["alerts_enabled"] and cfg["orp_code"]) else None
+	return jsonify({
+		"hydro_enabled": cfg["hydro_enabled"],
+		"alerts_enabled": cfg["alerts_enabled"],
+		"orp_name": cfg["orp_name"] or f"ORP {cfg['orp_code']}",
+		"hydro": hydro,
+		"alerts": alerts,
+	})
 
 @app.route('/admin/test_poplach', methods=['POST'])
 def test_poplach():
@@ -190,8 +257,6 @@ def test_poplach():
 	
 	url_overview = ""
 	url_detail = ""
-	lat = ""
-	lon = ""
 
 	if url_vstup and current_api_key:
 		try:
@@ -285,7 +350,6 @@ def test_connection():
 	
 	return redirect(url_for('admin'))
 
-
 @app.route('/novy-vyjezd', methods=['POST'])
 def trigger_alarm():
 	data = request.json
@@ -297,7 +361,8 @@ def trigger_alarm():
 
 	url_overview = ""
 	url_detail = ""
-	
+
+	# ZJEDNODUŠENÁ PODMÍNKA - Mažu kontrolu placeholderu, věřím, že tam klíč máte
 	if lat and lon: 
 		# 1. HORNÍ MAPA
 		url_overview = (
@@ -335,6 +400,7 @@ def trigger_alarm():
 		"lat": lat,
 		"lon": lon
 	})
+	
 
 	return jsonify({"status": "success"})
 
@@ -376,7 +442,7 @@ def get_status():
 
 @app.route('/kancelar')
 def kancelar():
-	return render_template('kancelar.html')
+	return render_template('kancelar.html', chmi_clickable=True)
 
 if __name__ == '__main__':
 	app.run(host='0.0.0.0', port=5000)

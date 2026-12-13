@@ -156,6 +156,7 @@
     <div id="idle-view" class="idle-state">
         <div class="idle-title">PŘIPRAVEN</div>
         <div class="clock" id="clock">00:00</div>
+        {% include '_chmi_idle_widget.html' %}
     </div>
 
     <div class="container" id="alarm-view" style="display: none;">
@@ -249,6 +250,12 @@
                 }
                 
                 const data = await response.json();
+                if (window.syncPageReload && data.reload_version) {
+                    window.syncPageReload(data.reload_version);
+                }
+                if (window.syncChmiVersion && data.chmi_version) {
+                    window.syncChmiVersion(data.chmi_version);
+                }
 
                 if (data.zobrazovat_poplachy === false) {
                     document.getElementById('idle-view').style.display = 'flex';

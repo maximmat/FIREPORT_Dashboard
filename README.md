@@ -9,7 +9,7 @@ Informační tabule pro hasičské zbrojnice postavená na Raspberry Pi a Flasku
 * **Hlavní výjezdový dashboard (`/`):**
   * Velká, kontrastní typografie optimalizovaná pro TV obrazovku v garáži/šatně.
   * **Odpočet výjezdu (05:00):** Automaticky běží od času vyhlášení poplachu a mění barvu podle zbývajícího času (zelená → žlutá pod 60 s → blikající červená po překročení limitu do záporných hodnot).
-  * **Klidový režim a watchdog stavy:** Zobrazuje digitální hodiny a aktuální stav systému (`PŘIPRAVEN`, `OFFLINE`, `MANUÁLNĚ VYPNUTO`, nebo `OFFLINE (CHYBA SPOJENÍ)`).
+  * **Klidový režim a watchdog stavy:** Zobrazuje digitální hodiny, aktuální stav systému (`PŘIPRAVEN`, `OFFLINE`, `MANUÁLNĚ VYPNUTO`, nebo `OFFLINE (CHYBA SPOJENÍ)`) a decentní **ČHMÚ panel** se stavem vybraného vodního toku (včetně grafu naměřené hladiny, modelové předpovědi a limitů SPA) a aktuálními výstrahami pro zvolené ORP.
 * **Dvojitá mapa (Turistická – Mapy.cz Static Map API):**
   * **Horní:** Přehledová mapa příjezdových tras (`zoom=14`).
   * **Dolní:** Detailní mapa místa zásahu (`zoom=18`).
@@ -17,12 +17,12 @@ Informační tabule pro hasičské zbrojnice postavená na Raspberry Pi a Flasku
 * **Pohled pro kancelář (`/kancelar`):**
   * Udržuje poplach zobrazený po dobu **10 minut (600 s)** od vyhlášení nezávisle na `ALARM_TIMEOUT`.
   * Zobrazuje **Čas vyhlášení** (`HH:MM`) vedle odpočtu **Do výjezdu**.
-  * Obě mapy jsou klikací a otevírají interaktivní `mapy.cz/turisticka` v novém okně se špendlíkem přímo na souřadnicích události.
+  * Obě mapy jsou klikací a otevírají interaktivní `mapy.cz/turisticka` v novém okně se špendlíkem přímo na souřadnicích události; v klidovém režimu jsou klikací i **vodní tok** (detail stanice na `hydro.chmi.cz`) a **výstrahy** (`vystrahy-cr.chmi.cz`).
 * **PINem chráněná administrace (`/admin`, přihlášení `/login`):**
   * Živý přehled stavu Raspberry Pi (uptime, teplota CPU přes `vcgencmd`, využití RAM v % i GB), stavu připojení Telethon klienta a dostupnosti klíče Mapy.cz API (aktualizace každých 5 s přes `/admin/api/status`).
   * Živé logy obou služeb (`fireport-telegram.service` a `fireport_gui.service`) přímo z `journalctl`.
-  * Správa `.env` konfigurace (`ALARM_TIMEOUT`, `MAPY_CZ_API_KEY`) s možností dočasného zobrazení skrytého API klíče.
-  * Přepínač **Poplachy ZAPNUTY / VYPNUTY**, formulář pro **Cvičný poplach** (včetně parsování `x`/`y` souřadnic z URL Mapy.cz), test konektivity (`ping api.mapy.cz`), restart služby `fireport-telegram.service` a vzdálený reboot Raspberry Pi.
+  * Správa `.env` konfigurace (`ALARM_TIMEOUT`, `MAPY_CZ_API_KEY`) a nastavení **ČHMÚ** (výběr vodního toku z živého číselníku hlásných profilů a výběr oblasti ORP pro výstrahy s okamžitým propsáním na obrazovky).
+  * Přepínač **Poplachy ZAPNUTY / VYPNUTY**, tlačítko **Refresh displejů** (vzdálený reload všech otevřených obrazovek), formulář pro **Cvičný poplach** (včetně parsování `x`/`y` souřadnic z URL Mapy.cz), test konektivity (`ping api.mapy.cz`), restart služby `fireport-telegram.service` a vzdálený reboot Raspberry Pi.
 * **Watchdog připojení Telegram klienta (`/set-status`, `/ping`):**
   * Sleduje pravidelné 60s pingy z `FireportTelegram`. Pokud nedorazí déle než 300 s (`TIMEOUT_OFFLINE`), dashboard automaticky přejde do stavu `OFFLINE`.
 
@@ -48,13 +48,15 @@ Informační tabule pro hasičské zbrojnice postavená na Raspberry Pi a Flasku
 
 ```text
 /home/pi/FIREPORT_GUI/
-├── server.py               # Hlavní Flask backend, API a administrace
-├── .env                    # Konfigurace a tajné klíče (viz .env.example)
+├── server.py                      # Hlavní Flask backend, API a administrace
+├── chmi_service.py                # Stahování a cacheování otevřených dat ČHMÚ (voda + výstrahy)
+├── .env                           # Konfigurace a tajné klíče (viz .env.example)
 └── templates/
-    ├── index.html          # Hlavní dashboard pro TV (/)
-    ├── kancelar.html       # Rozšířený dashboard s prokliky map (/kancelar)
-    ├── admin.html          # Webová administrace a diagnostika (/admin)
-    └── login.html          # Přihlášení pomocí PINu (/login)
+    ├── index.html                 # Hlavní dashboard pro TV (/)
+    ├── kancelar.html              # Rozšířený dashboard s prokliky map a ČHMÚ (/kancelar)
+    ├── _chmi_idle_widget.html     # ČHMÚ widget pro klidový režim (graf vody + výstrahy)
+    ├── admin.html                 # Webová administrace a diagnostika (/admin)
+    └── login.html                 # Přihlášení pomocí PINu (/login)
 ```
 
 ---
@@ -85,6 +87,8 @@ Proměnné v `.env`:
 * `ALARM_TIMEOUT` – doba zobrazení poplachu na `/` v sekundách (výchozí `120`).
 * `FLASK_SECRET_KEY` – tajný klíč Flasku pro podepisování session cookies (doporučeno změnit na vlastní náhodný řetězec).
 * `ADMIN_PIN` – PIN pro vstup do `/admin` (výchozí hodnota v kódu je `150`).
+* `CHMI_HYDRO_ENABLED`, `CHMI_HYDRO_DBC` – zapnutí stavu vody a kód hlásného profilu ČHMÚ (např. `320000` – Lužická Nisa, Hrádek nad Nisou; nevyžaduje API klíč).
+* `CHMI_ALERTS_ENABLED`, `CHMI_ORP_CODE`, `CHMI_ORP_NAME` – zapnutí výstrah ČHMÚ, CISORP kód oblasti (např. `5105` – ORP Liberec) a zobrazovaný název.
 
 ---
 
@@ -144,11 +148,15 @@ Upravte autostart grafického prostředí (cesta se může lišit podle verze OS
 | `GET` | `/admin` | Administrační panel (vyžaduje přihlášení) |
 | `GET` | `/admin/api/status` | JSON API pro živou aktualizaci metrik a logů v administraci |
 | `POST` | `/admin/config` | Uložení `MAPY_CZ_API_KEY` a `ALARM_TIMEOUT` do `.env` |
+| `POST` | `/admin/chmi_config` | Uložení nastavení ČHMÚ (stanice, ORP) do `.env` a refresh cache |
+| `GET` | `/admin/api/chmi_stations` | Živý číselník hlásných profilů ČHMÚ pro výběr v administraci |
+| `POST` | `/admin/refresh_displays` | Vynucený reload všech otevřených dashboardů (`/` a `/kancelar`) |
 | `POST` | `/admin/toggle_alarms` | Zapnutí/vypnutí zobrazování poplachů na dashboardech |
 | `POST` | `/admin/test_poplach` | Vyhlášení cvičného poplachu z formuláře |
 | `POST` | `/admin/test_connection` | Ping test (`api.mapy.cz`) do logu služby |
 | `POST` | `/admin/restart_service` | Restart `fireport-telegram.service` |
 | `POST` | `/admin/reboot_pi` | Reboot Raspberry Pi |
+| `GET` | `/api/chmi` | Aktuální kešovaná data ČHMÚ (stav vody, graf, předpověď, výstrahy) |
 | `POST` | `/novy-vyjezd` | Příjem nového poplachu z Telegram listeneru |
 | `POST` | `/set-status` | Nastavení stavu `offline` (`{"offline": true\|false}`) |
 | `POST` | `/ping` | Watchdog heartbeat od Telegram listeneru |
