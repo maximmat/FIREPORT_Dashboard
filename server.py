@@ -362,7 +362,6 @@ def trigger_alarm():
 	url_overview = ""
 	url_detail = ""
 
-	# ZJEDNODUŠENÁ PODMÍNKA - Mažu kontrolu placeholderu, věřím, že tam klíč máte
 	if lat and lon: 
 		# 1. HORNÍ MAPA
 		url_overview = (
